@@ -804,6 +804,17 @@
       } catch (e) {}
     }
 
+    async function cloudDeleteHistoryDay(dateKey) {
+      if (!dateKey) return;
+      delete state.history[dateKey];
+      if (state.expandedHistoryDay === dateKey) state.expandedHistoryDay = null;
+      saveHistoryLocal();
+      if (!db) return;
+      try {
+        await remove(ref(db, `history/${dateKey}`));
+      } catch (e) {}
+    }
+
     async function cloudClearOrders() {
       if (!db) return;
       try {
@@ -976,7 +987,8 @@
         const entry = state.returns[key];
         const avail = entry ? Number(entry.qty || 0) : 0;
         const needed = Number(it.qty || 1);
-        if (avail > 0) {
+        const hasNote = Boolean(String(it.note || '').trim());
+        if (avail > 0 && !hasNote) {
           const used = Math.min(avail, needed);
           totalMatched += used;
           const remaining = avail - used;
@@ -1621,7 +1633,12 @@
                       ${escapeHtml(ord.customerName)}
                       ${ord.customerRef ? `<span class="text-xs font-bold text-slate-500">(${escapeHtml(ord.customerRef)})</span>` : ''}
                     </div>
-                    <span class="text-[11px] font-bold text-slate-500 shrink-0">${escapeHtml(timeStr)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <span class="text-[11px] font-bold text-slate-500">${escapeHtml(timeStr)}</span>
+                      <button type="button" data-delete-history-order="${escapeHtml(dateKey)}|${escapeHtml(ord.orderId)}" title="حذف هذا الأوردر من السجل" class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                      </button>
+                    </div>
                   </div>
                   <div class="space-y-1">${piecesHtml}</div>
                 </div>
@@ -1632,21 +1649,26 @@
 
         return `
           <div class="bg-white rounded-2xl border ${isExpanded ? 'border-emerald-400 shadow-sm' : 'border-slate-200'} overflow-hidden transition">
-            <button type="button" data-toggle-day="${escapeHtml(dateKey)}" class="w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-right hover:bg-slate-50 transition">
-              <div class="flex items-center gap-3 min-w-0">
-                <div class="w-10 h-10 rounded-xl ${isExpanded ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700'} flex items-center justify-center shrink-0">
-                  <i data-lucide="calendar" class="w-5 h-5"></i>
+            <div class="flex items-center justify-between gap-2 p-2 sm:p-2.5 hover:bg-slate-50 transition">
+              <button type="button" data-toggle-day="${escapeHtml(dateKey)}" class="flex-1 min-w-0 p-1.5 flex items-center justify-between gap-3 text-right">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-xl ${isExpanded ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700'} flex items-center justify-center shrink-0">
+                    <i data-lucide="calendar" class="w-5 h-5"></i>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(formatArabicDayHeader(dateKey))}</div>
+                    <div class="text-xs font-bold text-slate-500 mt-0.5">${dayOrders.length} أوردر • ${totalPieces} قطعة</div>
+                  </div>
                 </div>
-                <div class="min-w-0">
-                  <div class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(formatArabicDayHeader(dateKey))}</div>
-                  <div class="text-xs font-bold text-slate-500 mt-0.5">${dayOrders.length} أوردر • ${totalPieces} قطعة</div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-black">${dayOrders.length}</span>
+                  <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-slate-400"></i>
                 </div>
-              </div>
-              <div class="flex items-center gap-2 shrink-0">
-                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-black">${dayOrders.length}</span>
-                <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-slate-400"></i>
-              </div>
-            </button>
+              </button>
+              <button type="button" data-delete-history-day="${escapeHtml(dateKey)}" title="مسح سجل اليوم" class="p-2.5 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition shrink-0">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </div>
             ${detailsHtml}
           </div>
         `;
@@ -2076,8 +2098,32 @@
         });
       });
 
-      // History Day Accordion Toggle
+      // History Day Accordion Toggle & Delete Handlers
       document.getElementById('historyDaysList').addEventListener('click', (e) => {
+        const delDayBtn = e.target.closest('[data-delete-history-day]');
+        if (delDayBtn) {
+          const day = delDayBtn.dataset.deleteHistoryDay;
+          openConfirm('مسح سجل اليوم', `هل تريد مسح كل أوردرات يوم ${formatArabicDayHeader(day)} من السجل؟`, async () => {
+            await cloudDeleteHistoryDay(day);
+            renderHistoryTab();
+            showToast('تم مسح سجل اليوم');
+          });
+          return;
+        }
+
+        const delOrdBtn = e.target.closest('[data-delete-history-order]');
+        if (delOrdBtn) {
+          const [day, orderId] = delOrdBtn.dataset.deleteHistoryOrder.split('|');
+          const ord = state.history[day] && state.history[day][orderId];
+          if (!ord) return;
+          openConfirm('حذف أوردر من السجل', `هل تريد حذف أوردر "${ord.customerName}" من سجل هذا اليوم؟`, async () => {
+            await cloudDeleteHistoryOrder(ord);
+            renderHistoryTab();
+            showToast('تم حذف الأوردر من السجل');
+          });
+          return;
+        }
+
         const btn = e.target.closest('[data-toggle-day]');
         if (!btn) return;
         const day = btn.dataset.toggleDay;
