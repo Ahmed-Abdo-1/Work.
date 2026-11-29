@@ -78,6 +78,10 @@
         <span class="truncate">الأوردرات</span>
         <span id="ordersTabBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-slate-200 text-slate-800 text-[11px] font-extrabold">0</span>
       </button>
+      <button type="button" data-tab="history" class="tab-btn shrink-0 flex-1 min-w-max py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition bg-slate-100 text-slate-700 hover:bg-slate-200">
+        <i data-lucide="calendar-days" class="w-4 h-4 shrink-0"></i>
+        <span class="truncate">السجل</span>
+      </button>
       <button type="button" data-tab="returns" class="tab-btn shrink-0 flex-1 min-w-max py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition bg-slate-100 text-slate-700 hover:bg-slate-200">
         <i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0"></i>
         <span class="truncate">المرتجعات</span>
@@ -153,7 +157,28 @@
       <div id="ordersCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 print-grid"></div>
     </section>
 
-    <!-- TAB 3: RETURNS INVENTORY (AUTOMATIC MATCHING BY #CODE + SIZE) -->
+    <!-- TAB: DAILY ORDER HISTORY (GROUPED BY DAY, TEXT-ONLY FOR ZERO BLOAT) -->
+    <section id="tab-history" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-extrabold text-slate-900">سجل الأوردرات اليومي</h2>
+          <p class="text-xs text-slate-500 mt-0.5">مرتب يوم بيوم — اضغط على أي يوم لعرض تفاصيل الأوردرات اللي طلعت فيه</p>
+        </div>
+        <span id="historyTotalDaysBadge" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-extrabold shrink-0">0 يوم</span>
+      </div>
+
+      <div id="historyDaysList" class="space-y-3"></div>
+
+      <div id="historyEmptyState" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mb-3">
+          <i data-lucide="calendar-days" class="w-7 h-7"></i>
+        </div>
+        <h3 class="text-base font-extrabold text-slate-800">مفيش أيام مسجلة في السجل لسه</h3>
+        <p class="text-xs text-slate-500 mt-1">أي أوردر هتأكده من النهارده هيتسجل هنا بتاريخ اليوم تلقائياً حتى بعد تصفير أوردرات اليوم.</p>
+      </div>
+    </section>
+
+    <!-- TAB 4: RETURNS INVENTORY (AUTOMATIC MATCHING BY #CODE + SIZE) -->
     <section id="tab-returns" class="hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <div class="mb-3">
@@ -569,6 +594,8 @@
       designs: [],
       cart: [],
       orders: [],
+      history: {}, // keyed by YYYY-MM-DD -> { orderId: compactOrder }
+      expandedHistoryDay: null,
       returns: {}, // map keyed by returnKey(code, size) -> { key, designCode, size, qty, updatedAt }
       picker: {
         designId: null,
@@ -656,6 +683,11 @@
         }
       }
 
+      const cachedHistory = await idbGet('history');
+      if (cachedHistory && typeof cachedHistory === 'object') {
+        state.history = cachedHistory;
+      }
+
       const cachedReturns = await idbGet('returns');
       if (cachedReturns && typeof cachedReturns === 'object') {
         state.returns = cachedReturns;
@@ -664,6 +696,7 @@
 
     function saveDesignsLocal() { idbSet('designs', state.designs); }
     function saveOrdersLocal() { idbSet('orders', state.orders); }
+    function saveHistoryLocal() { idbSet('history', state.history); }
     function saveReturnsLocal() { idbSet('returns', state.returns); }
 
     function setSyncPill(connected) {
@@ -716,6 +749,58 @@
       if (!db) return;
       try {
         await remove(ref(db, 'orders/' + orderId));
+      } catch (e) {}
+    }
+
+    function getDateKey(isoStr) {
+      const d = isoStr ? new Date(isoStr) : new Date();
+      if (isNaN(d.getTime())) return new Date().toISOString().slice(0, 10);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function toCompactHistoryOrder(order) {
+      return {
+        orderId: order.orderId,
+        customerName: order.customerName,
+        customerRef: order.customerRef || '',
+        createdAt: order.createdAt || new Date().toISOString(),
+        items: (order.items || []).map(it => ({
+          designCode: it.designCode,
+          designName: it.designName || '',
+          size: it.size,
+          qty: Number(it.qty || 1),
+          fromReturnQty: Number(it.fromReturnQty || 0),
+          note: it.note || ''
+        }))
+      };
+    }
+
+    async function cloudSaveHistoryOrder(order) {
+      const dateKey = getDateKey(order.createdAt);
+      const compact = toCompactHistoryOrder(order);
+      if (!state.history[dateKey]) state.history[dateKey] = {};
+      state.history[dateKey][compact.orderId] = compact;
+      saveHistoryLocal();
+      if (!db) return;
+      try {
+        await set(ref(db, `history/${dateKey}/${compact.orderId}`), compact);
+      } catch (e) {}
+    }
+
+    async function cloudDeleteHistoryOrder(order) {
+      if (!order) return;
+      const dateKey = getDateKey(order.createdAt);
+      if (state.history[dateKey]) {
+        delete state.history[dateKey][order.orderId];
+        if (!Object.keys(state.history[dateKey]).length) delete state.history[dateKey];
+        saveHistoryLocal();
+      }
+      if (!db) return;
+      try {
+        await remove(ref(db, `history/${dateKey}/${order.orderId}`));
       } catch (e) {}
     }
 
@@ -836,6 +921,13 @@
         saveOrdersLocal();
         updateCartBadges();
         if (state.activeTab === 'orders') renderOrdersTab();
+      });
+
+      onValue(ref(db, 'history'), (snap) => {
+        const val = snap.val();
+        state.history = val && typeof val === 'object' ? val : {};
+        saveHistoryLocal();
+        if (state.activeTab === 'history') renderHistoryTab();
       });
 
       onValue(ref(db, 'returns'), (snap) => {
@@ -1248,7 +1340,7 @@
     // ---------- Rendering Functions ----------
     function switchTab(tabName) {
       state.activeTab = tabName;
-      ['store', 'orders', 'returns', 'library'].forEach((t) => {
+      ['store', 'orders', 'history', 'returns', 'library'].forEach((t) => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
       });
       document.querySelectorAll('.tab-btn').forEach((btn) => {
@@ -1262,6 +1354,7 @@
       });
       updateCartBadges();
       if (tabName === 'orders') renderOrdersTab();
+      if (tabName === 'history') renderHistoryTab();
       if (tabName === 'returns') renderReturnsTab();
       if (tabName === 'library') renderLibraryTab();
       lucide.createIcons();
@@ -1464,6 +1557,101 @@
         const imgEl = document.getElementById(`order-card-img-${i}`);
         if (imgEl) imgEl.src = dataUrl;
       }
+    }
+
+    function formatArabicDayHeader(dateKey) {
+      const [y, m, d] = dateKey.split('-').map(Number);
+      const dt = new Date(y, (m || 1) - 1, d || 1);
+      if (isNaN(dt.getTime())) return dateKey;
+      const todayKey = getDateKey(new Date().toISOString());
+      const yesterdayDt = new Date();
+      yesterdayDt.setDate(yesterdayDt.getDate() - 1);
+      const yesterdayKey = getDateKey(yesterdayDt.toISOString());
+      const formatted = dt.toLocaleDateString('ar-EG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      if (dateKey === todayKey) return `اليوم — ${formatted}`;
+      if (dateKey === yesterdayKey) return `أمس — ${formatted}`;
+      return formatted;
+    }
+
+    function renderHistoryTab() {
+      const dayKeys = Object.keys(state.history || {})
+        .filter(k => state.history[k] && Object.keys(state.history[k]).length > 0)
+        .sort((a, b) => b.localeCompare(a));
+
+      document.getElementById('historyTotalDaysBadge').textContent = `${dayKeys.length} يوم`;
+      const listEl = document.getElementById('historyDaysList');
+      const emptyEl = document.getElementById('historyEmptyState');
+
+      if (!dayKeys.length) {
+        listEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      listEl.innerHTML = dayKeys.map(dateKey => {
+        const ordersMap = state.history[dateKey] || {};
+        const dayOrders = Object.values(ordersMap).sort((a, b) =>
+          String(b.createdAt || '').localeCompare(String(a.createdAt || ''))
+        );
+        const totalPieces = dayOrders.reduce((s, ord) =>
+          s + (ord.items || []).reduce((ss, it) => ss + Number(it.qty || 1), 0), 0
+        );
+        const isExpanded = state.expandedHistoryDay === dateKey;
+
+        const detailsHtml = isExpanded ? `
+          <div class="border-t border-slate-100 bg-slate-50/70 p-3 space-y-2">
+            ${dayOrders.map(ord => {
+              const dt = new Date(ord.createdAt);
+              const timeStr = isNaN(dt.getTime()) ? '' : dt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+              const piecesHtml = (ord.items || []).map(it => {
+                const retTag = Number(it.fromReturnQty || 0) > 0
+                  ? `<span class="text-orange-600 font-black"> (مرتجع)</span>`
+                  : '';
+                const qtyBadge = Number(it.qty || 1) > 1 ? ` × ${it.qty}` : '';
+                return `<div class="text-xs font-bold text-slate-700 flex items-center justify-between gap-2 bg-white px-2.5 py-1.5 rounded-lg border border-slate-200/80">
+                  <span class="truncate">#${escapeHtml(it.designCode)} ${it.designName && it.designName !== 'تصميم ' + it.designCode ? '(' + escapeHtml(it.designName) + ')' : ''}${retTag}</span>
+                  <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[11px] font-black shrink-0">${escapeHtml(it.size)}${qtyBadge}</span>
+                </div>`;
+              }).join('');
+              return `
+                <div class="bg-white rounded-xl border border-slate-200 p-3 space-y-2 shadow-2xs">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="text-sm font-extrabold text-slate-900 truncate">
+                      ${escapeHtml(ord.customerName)}
+                      ${ord.customerRef ? `<span class="text-xs font-bold text-slate-500">(${escapeHtml(ord.customerRef)})</span>` : ''}
+                    </div>
+                    <span class="text-[11px] font-bold text-slate-500 shrink-0">${escapeHtml(timeStr)}</span>
+                  </div>
+                  <div class="space-y-1">${piecesHtml}</div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : '';
+
+        return `
+          <div class="bg-white rounded-2xl border ${isExpanded ? 'border-emerald-400 shadow-sm' : 'border-slate-200'} overflow-hidden transition">
+            <button type="button" data-toggle-day="${escapeHtml(dateKey)}" class="w-full p-3.5 sm:p-4 flex items-center justify-between gap-3 text-right hover:bg-slate-50 transition">
+              <div class="flex items-center gap-3 min-w-0">
+                <div class="w-10 h-10 rounded-xl ${isExpanded ? 'bg-emerald-600 text-white' : 'bg-emerald-50 text-emerald-700'} flex items-center justify-center shrink-0">
+                  <i data-lucide="calendar" class="w-5 h-5"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(formatArabicDayHeader(dateKey))}</div>
+                  <div class="text-xs font-bold text-slate-500 mt-0.5">${dayOrders.length} أوردر • ${totalPieces} قطعة</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 text-xs font-black">${dayOrders.length}</span>
+                <i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}" class="w-4 h-4 text-slate-400"></i>
+              </div>
+            </button>
+            ${detailsHtml}
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
     }
 
     function renderReturnsTab() {
@@ -1823,6 +2011,7 @@
             : `تم تجهيز كارت أوردر "${customerName}" ومزامنته ✅`
         );
         await cloudSaveOrder(newOrder);
+        await cloudSaveHistoryOrder(newOrder);
       });
 
       // Orders Tab Actions
@@ -1867,6 +2056,7 @@
           renderOrdersTab();
           showToast('تم حذف الأوردر');
           await cloudDeleteOrder(id);
+          await cloudDeleteHistoryOrder(targetOrder);
         }
       });
 
@@ -1884,6 +2074,15 @@
           showToast('تم تصفير أوردرات اليوم');
           await cloudClearOrders();
         });
+      });
+
+      // History Day Accordion Toggle
+      document.getElementById('historyDaysList').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-toggle-day]');
+        if (!btn) return;
+        const day = btn.dataset.toggleDay;
+        state.expandedHistoryDay = state.expandedHistoryDay === day ? null : day;
+        renderHistoryTab();
       });
 
       // Returns Tab Actions
