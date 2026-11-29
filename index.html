@@ -14,6 +14,10 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700;800;900&display=swap');
+    html, body {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
     body {
       font-family: 'Cairo', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
       background-color: #f8fafc;
@@ -63,23 +67,23 @@
       </button>
     </div>
 
-    <!-- Single-Line 4-Tab Navigation -->
-    <nav class="max-w-5xl mx-auto px-3 sm:px-5 pb-2.5 flex gap-1.5" aria-label="الأقسام">
-      <button type="button" data-tab="store" class="tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-emerald-600 text-white shadow-sm">
+    <!-- Single-Line Smooth-Scrollable 4-Tab Navigation -->
+    <nav class="max-w-5xl mx-auto px-3 sm:px-5 pb-2.5 flex gap-1.5 overflow-x-auto no-scrollbar scroll-smooth" aria-label="الأقسام">
+      <button type="button" data-tab="store" class="tab-btn shrink-0 flex-1 min-w-max py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition bg-emerald-600 text-white shadow-sm">
         <i data-lucide="layout-grid" class="w-4 h-4 shrink-0"></i>
         <span class="truncate">التصميمات</span>
       </button>
-      <button type="button" data-tab="orders" class="tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-slate-100 text-slate-700 hover:bg-slate-200">
+      <button type="button" data-tab="orders" class="tab-btn shrink-0 flex-1 min-w-max py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition bg-slate-100 text-slate-700 hover:bg-slate-200">
         <i data-lucide="send" class="w-4 h-4 shrink-0"></i>
         <span class="truncate">الأوردرات</span>
         <span id="ordersTabBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-slate-200 text-slate-800 text-[11px] font-extrabold">0</span>
       </button>
-      <button type="button" data-tab="returns" class="tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-slate-100 text-slate-700 hover:bg-slate-200">
+      <button type="button" data-tab="returns" class="tab-btn shrink-0 flex-1 min-w-max py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition bg-slate-100 text-slate-700 hover:bg-slate-200">
         <i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0"></i>
         <span class="truncate">المرتجعات</span>
         <span id="returnsTabBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-slate-200 text-slate-800 text-[11px] font-extrabold">0</span>
       </button>
-      <button type="button" data-tab="library" class="tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-slate-100 text-slate-700 hover:bg-slate-200">
+      <button type="button" data-tab="library" class="tab-btn shrink-0 flex-1 min-w-max py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition bg-slate-100 text-slate-700 hover:bg-slate-200">
         <i data-lucide="images" class="w-4 h-4 shrink-0"></i>
         <span class="truncate">الإدارة</span>
       </button>
@@ -196,7 +200,6 @@
           <div>
             <h3 class="text-sm font-extrabold text-slate-900">المرتجعات المتاحة حالياً (<span id="returnsTotalCount">0</span> قطعة)</h3>
           </div>
-          <button id="clearReturnsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100 transition">تصفير المرتجعات</button>
         </div>
         <div id="returnsListGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
         <div id="returnsEmptyState" class="hidden text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-xs font-bold text-slate-500">
@@ -734,13 +737,6 @@
       } catch (e) {}
     }
 
-    async function cloudClearReturns() {
-      if (!db) return;
-      try {
-        await remove(ref(db, 'returns'));
-      } catch (e) {}
-    }
-
     async function pushAllLocalDesignsToCloud() {
       if (!db) { showToast('لا يوجد اتصال بالسحابة حالياً'); return; }
       const fullMap = {};
@@ -1258,8 +1254,11 @@
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         const active = btn.dataset.tab === tabName;
         btn.className = active
-          ? 'tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-emerald-600 text-white shadow-sm'
-          : 'tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-slate-100 text-slate-700 hover:bg-slate-200';
+          ? 'tab-btn shrink-0 flex-1 min-w-max py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition bg-emerald-600 text-white shadow-sm'
+          : 'tab-btn shrink-0 flex-1 min-w-max py-2 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 whitespace-nowrap transition bg-slate-100 text-slate-700 hover:bg-slate-200';
+        if (active) {
+          btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        }
       });
       updateCartBadges();
       if (tabName === 'orders') renderOrdersTab();
@@ -1927,18 +1926,6 @@
           await adjustReturnStock(code, size, -1);
           renderReturnsTab();
         }
-      });
-
-      document.getElementById('clearReturnsBtn').addEventListener('click', () => {
-        if (!Object.keys(state.returns).length) return;
-        openConfirm('تصفير المرتجعات', 'هل تريد مسح كل المرتجعات المسجلة؟', async () => {
-          state.returns = {};
-          saveReturnsLocal();
-          updateCartBadges();
-          renderReturnsTab();
-          showToast('تم تصفير المرتجعات');
-          await cloudClearReturns();
-        });
       });
 
       // Swatch Pickers
