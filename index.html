@@ -52,7 +52,7 @@
               <span id="syncText">جاري الربط</span>
             </span>
           </div>
-          <p class="text-xs text-slate-500 truncate">كارت واحد بالعرض لكل عميل • مزامنة ذكية سريعة</p>
+          <p class="text-xs text-slate-500 truncate">كارت واحد بالعرض لكل عميل • سحب أوتوماتيك من المرتجعات</p>
         </div>
       </div>
 
@@ -63,18 +63,23 @@
       </button>
     </div>
 
-    <!-- Single-Line 3-Tab Navigation -->
+    <!-- Single-Line 4-Tab Navigation -->
     <nav class="max-w-5xl mx-auto px-3 sm:px-5 pb-2.5 flex gap-1.5" aria-label="الأقسام">
-      <button type="button" data-tab="store" class="tab-btn flex-1 py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-emerald-600 text-white shadow-sm">
+      <button type="button" data-tab="store" class="tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-emerald-600 text-white shadow-sm">
         <i data-lucide="layout-grid" class="w-4 h-4 shrink-0"></i>
         <span class="truncate">التصميمات</span>
       </button>
-      <button type="button" data-tab="orders" class="tab-btn flex-1 py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-slate-100 text-slate-700 hover:bg-slate-200">
+      <button type="button" data-tab="orders" class="tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-slate-100 text-slate-700 hover:bg-slate-200">
         <i data-lucide="send" class="w-4 h-4 shrink-0"></i>
-        <span class="truncate">أوردرات اليوم</span>
+        <span class="truncate">الأوردرات</span>
         <span id="ordersTabBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-slate-200 text-slate-800 text-[11px] font-extrabold">0</span>
       </button>
-      <button type="button" data-tab="library" class="tab-btn flex-1 py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-slate-100 text-slate-700 hover:bg-slate-200">
+      <button type="button" data-tab="returns" class="tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-slate-100 text-slate-700 hover:bg-slate-200">
+        <i data-lucide="rotate-ccw" class="w-4 h-4 shrink-0"></i>
+        <span class="truncate">المرتجعات</span>
+        <span id="returnsTabBadge" class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-slate-200 text-slate-800 text-[11px] font-extrabold">0</span>
+      </button>
+      <button type="button" data-tab="library" class="tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-slate-100 text-slate-700 hover:bg-slate-200">
         <i data-lucide="images" class="w-4 h-4 shrink-0"></i>
         <span class="truncate">الإدارة</span>
       </button>
@@ -84,7 +89,7 @@
   <!-- Main Content -->
   <main class="max-w-5xl mx-auto px-3 sm:px-5 pt-4">
 
-    <!-- TAB 1: STORE (QUICK ORDER PICKER) -->
+    <!-- TAB 1: STORE (CLEAN QUICK ORDER PICKER — NO CLUTTER) -->
     <section id="tab-store" class="space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-3 sm:p-4 shadow-sm grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
         <div class="relative md:col-span-6">
@@ -144,7 +149,63 @@
       <div id="ordersCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-4 print-grid"></div>
     </section>
 
-    <!-- TAB 3: DESIGN LIBRARY MANAGER -->
+    <!-- TAB 3: RETURNS INVENTORY (AUTOMATIC MATCHING BY #CODE + SIZE) -->
+    <section id="tab-returns" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="mb-3">
+          <h2 class="text-base font-extrabold text-slate-900">جرد وإضافة المرتجعات</h2>
+          <p class="text-xs text-slate-500 mt-0.5">سجّل القطع الراجعة برقم التصميم (#) والمقاس، وأول ما تطلب نفس القطعة هيتكتب عليها <strong>(مرتجع)</strong> وتنخصم أوتوماتيك</p>
+        </div>
+
+        <form id="addReturnForm" class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div class="sm:col-span-5">
+            <label for="returnDesignSelect" class="block text-xs font-bold text-slate-700 mb-1">التصميم (بالرقم #) *</label>
+            <select id="returnDesignSelect" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white"></select>
+          </div>
+          <div class="sm:col-span-3">
+            <label for="returnSizeSelect" class="block text-xs font-bold text-slate-700 mb-1">المقاس *</label>
+            <select id="returnSizeSelect" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-black focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+              <option value="S">S</option>
+              <option value="M">M</option>
+              <option value="L" selected>L</option>
+              <option value="XL">XL</option>
+              <option value="2XL">2XL</option>
+              <option value="CUSTOM">مقاس خاص...</option>
+            </select>
+          </div>
+          <div id="returnCustomSizeWrap" class="hidden sm:col-span-2">
+            <label for="returnCustomSizeInput" class="block text-xs font-bold text-slate-700 mb-1">اكتب المقاس *</label>
+            <input id="returnCustomSizeInput" type="text" maxlength="10" placeholder="3XL" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-black focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
+          </div>
+          <div class="sm:col-span-2">
+            <label for="returnQtyInput" class="block text-xs font-bold text-slate-700 mb-1">العدد *</label>
+            <input id="returnQtyInput" type="number" min="1" value="1" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-black text-center focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
+          </div>
+          <div class="sm:col-span-2">
+            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 text-white text-sm font-extrabold hover:bg-emerald-700 active:scale-95 transition flex items-center justify-center gap-1.5">
+              <i data-lucide="plus-circle" class="w-4 h-4"></i>
+              <span>إضافة</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Current Returns Stock List -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">المرتجعات المتاحة حالياً (<span id="returnsTotalCount">0</span> قطعة)</h3>
+          </div>
+          <button id="clearReturnsBtn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold hover:bg-rose-100 transition">تصفير المرتجعات</button>
+        </div>
+        <div id="returnsListGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3"></div>
+        <div id="returnsEmptyState" class="hidden text-center py-8 bg-slate-50 rounded-2xl border border-dashed border-slate-200 text-xs font-bold text-slate-500">
+          لا توجد قطع مرتجعة مسجلة حالياً
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: DESIGN LIBRARY MANAGER -->
     <section id="tab-library" class="hidden space-y-4">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
@@ -440,7 +501,7 @@
       orders: 'pod_dtf_orders_v3'
     };
 
-    // ---------- IndexedDB Cache (No 5MB Quota Limit — Instant Startup!) ----------
+    // ---------- IndexedDB Cache ----------
     const IDB_NAME = 'dtf_orders_cache_db';
     const IDB_STORE = 'kv';
     let idbPromise = null;
@@ -505,6 +566,7 @@
       designs: [],
       cart: [],
       orders: [],
+      returns: {}, // map keyed by returnKey(code, size) -> { key, designCode, size, qty, updatedAt }
       picker: {
         designId: null,
         size: 'L',
@@ -519,6 +581,12 @@
     let toastTimer = null;
 
     // ---------- Storage & Smart Delta Sync Helpers ----------
+    function makeReturnKey(code, size) {
+      const c = String(code || '').trim().replace(/[.#$\[\]/]/g, '_');
+      const s = String(size || '').trim().toUpperCase().replace(/[.#$\[\]/]/g, '_');
+      return `${c}__${s}`;
+    }
+
     function resolveColorHex(d) {
       if (d.colorHex) return d.colorHex;
       if (d.color) {
@@ -584,15 +652,16 @@
           state.orders = [];
         }
       }
+
+      const cachedReturns = await idbGet('returns');
+      if (cachedReturns && typeof cachedReturns === 'object') {
+        state.returns = cachedReturns;
+      }
     }
 
-    function saveDesignsLocal() {
-      idbSet('designs', state.designs);
-    }
-
-    function saveOrdersLocal() {
-      idbSet('orders', state.orders);
-    }
+    function saveDesignsLocal() { idbSet('designs', state.designs); }
+    function saveOrdersLocal() { idbSet('orders', state.orders); }
+    function saveReturnsLocal() { idbSet('returns', state.returns); }
 
     function setSyncPill(connected) {
       const pill = document.getElementById('syncStatusPill');
@@ -654,6 +723,24 @@
       } catch (e) {}
     }
 
+    async function cloudSaveReturnEntry(entry) {
+      if (!db) return;
+      try {
+        if (entry.qty > 0) {
+          await set(ref(db, 'returns/' + entry.key), entry);
+        } else {
+          await remove(ref(db, 'returns/' + entry.key));
+        }
+      } catch (e) {}
+    }
+
+    async function cloudClearReturns() {
+      if (!db) return;
+      try {
+        await remove(ref(db, 'returns'));
+      } catch (e) {}
+    }
+
     async function pushAllLocalDesignsToCloud() {
       if (!db) { showToast('لا يوجد اتصال بالسحابة حالياً'); return; }
       const fullMap = {};
@@ -673,7 +760,6 @@
       const localMap = new Map(state.designs.map(d => [d.id, d]));
       const metaList = Object.values(metaObj);
 
-      // Fetch ONLY designs whose image is missing locally or whose imageUpdatedAt changed
       const toFetch = metaList.filter(m => {
         const local = localMap.get(m.id);
         if (!local || !local.image) return true;
@@ -706,6 +792,7 @@
       state.designs = merged;
       saveDesignsLocal();
       renderStoreGrid();
+      if (state.activeTab === 'returns') renderReturnsTab();
       if (state.activeTab === 'library') renderLibraryTab();
     }
 
@@ -719,7 +806,6 @@
         setSyncPill(!!snap.val());
       });
 
-      // Listen ONLY to tiny designs_meta (~3KB total) instead of downloading all images every open!
       onValue(ref(db, 'designs_meta'), async (metaSnap) => {
         const metaVal = metaSnap.val();
         if (metaVal) {
@@ -727,7 +813,6 @@
           return;
         }
 
-        // One-time migration from existing 'designs' node if 'designs_meta' does not exist yet
         try {
           const fullSnap = await get(ref(db, 'designs'));
           if (fullSnap.exists()) {
@@ -736,6 +821,7 @@
             state.designs = list;
             saveDesignsLocal();
             renderStoreGrid();
+            if (state.activeTab === 'returns') renderReturnsTab();
             if (state.activeTab === 'library') renderLibraryTab();
             const metaMap = {};
             list.forEach(d => { metaMap[d.id] = extractDesignMeta(d); });
@@ -755,6 +841,75 @@
         updateCartBadges();
         if (state.activeTab === 'orders') renderOrdersTab();
       });
+
+      onValue(ref(db, 'returns'), (snap) => {
+        const val = snap.val();
+        state.returns = val && typeof val === 'object' ? val : {};
+        saveReturnsLocal();
+        updateCartBadges();
+        if (state.activeTab === 'returns') renderReturnsTab();
+      });
+    }
+
+    // ---------- Returns Logic ----------
+    async function adjustReturnStock(designCode, size, delta) {
+      const cleanCode = String(designCode || '').trim();
+      const cleanSize = String(size || '').trim().toUpperCase();
+      if (!cleanCode || !cleanSize) return;
+      const key = makeReturnKey(cleanCode, cleanSize);
+      const current = state.returns[key] ? Number(state.returns[key].qty || 0) : 0;
+      const nextQty = Math.max(0, current + delta);
+      if (nextQty > 0) {
+        const entry = {
+          key,
+          designCode: cleanCode,
+          size: cleanSize,
+          qty: nextQty,
+          updatedAt: Date.now()
+        };
+        state.returns[key] = entry;
+        saveReturnsLocal();
+        updateCartBadges();
+        await cloudSaveReturnEntry(entry);
+      } else {
+        delete state.returns[key];
+        saveReturnsLocal();
+        updateCartBadges();
+        await cloudSaveReturnEntry({ key, qty: 0 });
+      }
+    }
+
+    async function consumeReturnsForItems(items) {
+      const touchedEntries = [];
+      let totalMatched = 0;
+
+      const updatedItems = items.map(it => {
+        const key = makeReturnKey(it.designCode, it.size);
+        const entry = state.returns[key];
+        const avail = entry ? Number(entry.qty || 0) : 0;
+        const needed = Number(it.qty || 1);
+        if (avail > 0) {
+          const used = Math.min(avail, needed);
+          totalMatched += used;
+          const remaining = avail - used;
+          if (remaining > 0) {
+            state.returns[key] = { ...entry, qty: remaining, updatedAt: Date.now() };
+          } else {
+            delete state.returns[key];
+          }
+          touchedEntries.push({ key, entry: state.returns[key] || { key, qty: 0 } });
+          return { ...it, fromReturnQty: used };
+        }
+        return { ...it, fromReturnQty: 0 };
+      });
+
+      if (touchedEntries.length) {
+        saveReturnsLocal();
+        updateCartBadges();
+        await Promise.all(touchedEntries.map(t => cloudSaveReturnEntry(t.entry)));
+      }
+
+      return { updatedItems, totalMatched };
     }
 
     // ---------- UI Helpers ----------
@@ -763,7 +918,7 @@
       document.getElementById('toastText').textContent = msg;
       toast.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+      toastTimer = setTimeout(() => toast.classList.add('hidden'), 3200);
     }
 
     function openConfirm(title, message, onConfirm) {
@@ -821,7 +976,6 @@
             canvas.height = h;
             const ctx = canvas.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
-            // Use WebP (small size + transparency) with JPEG fallback
             const webp = canvas.toDataURL('image/webp', 0.82);
             if (webp.startsWith('data:image/webp')) {
               resolve(webp);
@@ -879,6 +1033,15 @@
       }).join('');
     }
 
+    function getReturnTagText(item) {
+      const retQty = Number(item.fromReturnQty || 0);
+      if (retQty <= 0) return '';
+      if (Number(item.qty || 1) > 1 && retQty < Number(item.qty || 1)) {
+        return `(مرتجع ${retQty})`;
+      }
+      return '(مرتجع)';
+    }
+
     // ---------- Smart Combined Caption ----------
     function formatCustomerOrderCaption(order) {
       const items = order.items || [];
@@ -887,21 +1050,25 @@
       const allSameSize = uniqueSizes.length === 1;
       const allSingleQty = items.every(it => it.qty === 1);
       const hasAnyNote = items.some(it => it.note);
+      const hasAnyReturn = items.some(it => Number(it.fromReturnQty || 0) > 0);
 
       const lines = [];
       if (items.length === 1) {
         const it = items[0];
-        lines.push(`${it.designName} — مقاس ${it.size}${it.qty > 1 ? ' × ' + it.qty : ''}`);
+        const retTag = getReturnTagText(it);
+        lines.push(`${it.designName} — مقاس ${it.size}${it.qty > 1 ? ' × ' + it.qty : ''}${retTag ? ' ' + retTag : ''}`);
         if (it.note) lines.push(`ملاحظة: ${it.note}`);
-      } else if (allSameSize && allSingleQty && !hasAnyNote) {
+      } else if (allSameSize && allSingleQty && !hasAnyNote && !hasAnyReturn) {
         const names = items.map(it => it.designName).join(' + ');
         lines.push(`${names}`);
         lines.push(`المقاس للكل: ${uniqueSizes[0]} (${totalPieces} قطع)`);
       } else {
         items.forEach(it => {
           const qtyStr = it.qty > 1 ? ` × ${it.qty}` : '';
+          const retTag = getReturnTagText(it);
+          const retStr = retTag ? ` ${retTag}` : '';
           const noteStr = it.note ? ` [${it.note}]` : '';
-          lines.push(`• ${it.designName} — مقاس ${it.size}${qtyStr}${noteStr}`);
+          lines.push(`• ${it.designName} — مقاس ${it.size}${qtyStr}${retStr}${noteStr}`);
         });
       }
 
@@ -996,6 +1163,7 @@
           ctx.drawImage(img, x + (tileW - dw) / 2, y + imgPad + (availH - dh) / 2, dw, dh);
         }
 
+        // #code badge (Top-Right)
         ctx.fillStyle = '#0f172a';
         roundRect(ctx, x + tileW - 124, y + 16, 108, 50, 14);
         ctx.fill();
@@ -1004,7 +1172,16 @@
         ctx.textAlign = 'center';
         ctx.fillText(`#${it.designCode}`, x + tileW - 70, y + 42);
 
-        if (it.qty > 1) {
+        // (مرتجع) badge (Top-Left if fromReturnQty > 0)
+        const retTag = getReturnTagText(it);
+        if (retTag) {
+          ctx.fillStyle = '#ea580c';
+          roundRect(ctx, x + 16, y + 16, 142, 50, 14);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '900 26px Cairo, sans-serif';
+          ctx.fillText(retTag, x + 87, y + 42);
+        } else if (it.qty > 1) {
           ctx.fillStyle = '#dc2626';
           roundRect(ctx, x + 16, y + 16, 94, 50, 14);
           ctx.fill();
@@ -1040,7 +1217,8 @@
         ctx.fillText(it.size, x + 22 + sizeBoxW / 2, stripY + 76);
 
         const dotX = x + tileW - 48;
-        const dotY = stripY + (it.note ? 42 : 59);
+        const hasSubLine = Boolean(it.note || retTag);
+        const dotY = stripY + (hasSubLine ? 42 : 59);
         ctx.beginPath();
         ctx.arc(dotX, dotY, 20, 0, Math.PI * 2);
         ctx.fillStyle = it.colorHex || '#111827';
@@ -1054,10 +1232,11 @@
         ctx.font = cols === 3 ? '900 32px Cairo, sans-serif' : '900 38px Cairo, sans-serif';
         ctx.fillText(it.designName || `تصميم ${it.designCode}`, dotX - 32, dotY + 2);
 
-        if (it.note) {
-          ctx.fillStyle = '#b45309';
-          ctx.font = '800 22px Cairo, sans-serif';
-          ctx.fillText(it.note.slice(0, 22), x + tileW - 28, stripY + 92);
+        if (hasSubLine) {
+          ctx.fillStyle = retTag ? '#ea580c' : '#b45309';
+          ctx.font = '900 22px Cairo, sans-serif';
+          const subText = [retTag, it.note].filter(Boolean).join(' • ');
+          ctx.fillText(subText.slice(0, 24), x + tileW - 28, stripY + 92);
         }
       }
 
@@ -1073,17 +1252,18 @@
     // ---------- Rendering Functions ----------
     function switchTab(tabName) {
       state.activeTab = tabName;
-      ['store', 'orders', 'library'].forEach((t) => {
+      ['store', 'orders', 'returns', 'library'].forEach((t) => {
         document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tabName);
       });
       document.querySelectorAll('.tab-btn').forEach((btn) => {
         const active = btn.dataset.tab === tabName;
         btn.className = active
-          ? 'tab-btn flex-1 py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-emerald-600 text-white shadow-sm'
-          : 'tab-btn flex-1 py-2 px-2.5 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition bg-slate-100 text-slate-700 hover:bg-slate-200';
+          ? 'tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-emerald-600 text-white shadow-sm'
+          : 'tab-btn flex-1 py-2 px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1 transition bg-slate-100 text-slate-700 hover:bg-slate-200';
       });
       updateCartBadges();
       if (tabName === 'orders') renderOrdersTab();
+      if (tabName === 'returns') renderReturnsTab();
       if (tabName === 'library') renderLibraryTab();
       lucide.createIcons();
     }
@@ -1145,6 +1325,9 @@
       }
 
       document.getElementById('ordersTabBadge').textContent = state.orders.length;
+
+      const totalReturns = Object.values(state.returns).reduce((s, r) => s + Number(r.qty || 0), 0);
+      document.getElementById('returnsTabBadge').textContent = totalReturns;
     }
 
     function openPickerModal(designId) {
@@ -1282,6 +1465,71 @@
         const imgEl = document.getElementById(`order-card-img-${i}`);
         if (imgEl) imgEl.src = dataUrl;
       }
+    }
+
+    function renderReturnsTab() {
+      const select = document.getElementById('returnDesignSelect');
+      const currentSelected = select.value;
+      const sortedDesigns = [...state.designs].sort((a, b) => {
+        const na = parseInt(a.code, 10);
+        const nb = parseInt(b.code, 10);
+        if (!isNaN(na) && !isNaN(nb)) return na - nb;
+        return String(a.code).localeCompare(String(b.code));
+      });
+      select.innerHTML = sortedDesigns.map(d =>
+        `<option value="${escapeHtml(d.code)}">#${escapeHtml(d.code)}${d.name && d.name !== 'تصميم ' + d.code ? ' — ' + escapeHtml(d.name) : ''}</option>`
+      ).join('');
+      if (currentSelected && sortedDesigns.some(d => d.code === currentSelected)) {
+        select.value = currentSelected;
+      }
+
+      const list = Object.values(state.returns).filter(r => Number(r.qty || 0) > 0);
+      list.sort((a, b) => {
+        const na = parseInt(a.designCode, 10);
+        const nb = parseInt(b.designCode, 10);
+        if (!isNaN(na) && !isNaN(nb) && na !== nb) return na - nb;
+        return String(a.designCode).localeCompare(String(b.designCode));
+      });
+
+      const totalCount = list.reduce((s, r) => s + Number(r.qty || 0), 0);
+      document.getElementById('returnsTotalCount').textContent = totalCount;
+
+      const grid = document.getElementById('returnsListGrid');
+      const empty = document.getElementById('returnsEmptyState');
+      if (!list.length) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      grid.innerHTML = list.map(entry => {
+        const design = state.designs.find(d => String(d.code) === String(entry.designCode));
+        const imgHtml = design
+          ? `<img src="${design.image}" alt="" class="w-12 h-12 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shrink-0" />`
+          : `<div class="w-12 h-12 rounded-xl bg-slate-200 text-slate-700 font-black text-sm flex items-center justify-center shrink-0">#${escapeHtml(entry.designCode)}</div>`;
+
+        return `
+          <div class="flex items-center justify-between gap-2.5 p-3 rounded-2xl border border-slate-200 bg-slate-50">
+            <div class="flex items-center gap-2.5 min-w-0">
+              ${imgHtml}
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-xs font-black">#${escapeHtml(entry.designCode)}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-xs font-black">${escapeHtml(entry.size)}</span>
+                </div>
+                <div class="text-[11px] font-bold text-slate-600 truncate mt-1">${escapeHtml(design ? design.name : 'تصميم ' + entry.designCode)}</div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-ret-minus="${escapeHtml(entry.designCode)}|${escapeHtml(entry.size)}" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-800 font-black hover:bg-slate-100 active:scale-95">-</button>
+              <span class="min-w-[26px] text-center text-sm font-black text-orange-600">${entry.qty}</span>
+              <button type="button" data-ret-plus="${escapeHtml(entry.designCode)}|${escapeHtml(entry.size)}" class="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-800 font-black hover:bg-slate-100 active:scale-95">+</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+      lucide.createIcons();
     }
 
     function renderLibraryTab() {
@@ -1549,12 +1797,15 @@
           return;
         }
 
+        // Automatically match & deduct from returns stock
+        const { updatedItems, totalMatched } = await consumeReturnsForItems(state.cart);
+
         const newOrder = {
           orderId: 'ord_' + Date.now(),
           customerName,
           customerRef: refInput.value.trim(),
           createdAt: new Date().toISOString(),
-          items: [...state.cart]
+          items: updatedItems
         };
 
         state.orders.unshift(newOrder);
@@ -1567,7 +1818,11 @@
         updateCartBadges();
         document.getElementById('cartModal').classList.add('hidden');
         switchTab('orders');
-        showToast(`تم تجهيز كارت أوردر "${customerName}" ومزامنته ✅`);
+        showToast(
+          totalMatched > 0
+            ? `تم تجهيز الكارت وسحب ${totalMatched} قطعة من المرتجعات تلقائياً ✅`
+            : `تم تجهيز كارت أوردر "${customerName}" ومزامنته ✅`
+        );
         await cloudSaveOrder(newOrder);
       });
 
@@ -1599,6 +1854,14 @@
         const delBtn = e.target.closest('[data-delete-order]');
         if (delBtn) {
           const id = delBtn.dataset.deleteOrder;
+          const targetOrder = state.orders.find(o => o.orderId === id);
+          if (targetOrder && Array.isArray(targetOrder.items)) {
+            for (const it of targetOrder.items) {
+              if (Number(it.fromReturnQty || 0) > 0) {
+                await adjustReturnStock(it.designCode, it.size, Number(it.fromReturnQty));
+              }
+            }
+          }
           state.orders = state.orders.filter(o => o.orderId !== id);
           saveOrdersLocal();
           updateCartBadges();
@@ -1621,6 +1884,60 @@
           renderOrdersTab();
           showToast('تم تصفير أوردرات اليوم');
           await cloudClearOrders();
+        });
+      });
+
+      // Returns Tab Actions
+      document.getElementById('returnSizeSelect').addEventListener('change', (e) => {
+        document.getElementById('returnCustomSizeWrap').classList.toggle('hidden', e.target.value !== 'CUSTOM');
+      });
+
+      document.getElementById('addReturnForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const code = document.getElementById('returnDesignSelect').value;
+        const sizeSel = document.getElementById('returnSizeSelect').value;
+        let size = sizeSel;
+        if (sizeSel === 'CUSTOM') {
+          size = document.getElementById('returnCustomSizeInput').value.trim().toUpperCase();
+          if (!size) {
+            document.getElementById('returnCustomSizeInput').focus();
+            showToast('اكتب المقاس الخاص أولاً');
+            return;
+          }
+        }
+        const qty = Math.max(1, parseInt(document.getElementById('returnQtyInput').value, 10) || 1);
+        await adjustReturnStock(code, size, qty);
+        document.getElementById('returnQtyInput').value = '1';
+        document.getElementById('returnCustomSizeInput').value = '';
+        renderReturnsTab();
+        showToast(`تمت إضافة ${qty} قطعة (#${code} — ${size}) للمرتجعات ✅`);
+      });
+
+      document.getElementById('returnsListGrid').addEventListener('click', async (e) => {
+        const plusBtn = e.target.closest('[data-ret-plus]');
+        if (plusBtn) {
+          const [code, size] = plusBtn.dataset.retPlus.split('|');
+          await adjustReturnStock(code, size, 1);
+          renderReturnsTab();
+          return;
+        }
+        const minusBtn = e.target.closest('[data-ret-minus]');
+        if (minusBtn) {
+          const [code, size] = minusBtn.dataset.retMinus.split('|');
+          await adjustReturnStock(code, size, -1);
+          renderReturnsTab();
+        }
+      });
+
+      document.getElementById('clearReturnsBtn').addEventListener('click', () => {
+        if (!Object.keys(state.returns).length) return;
+        openConfirm('تصفير المرتجعات', 'هل تريد مسح كل المرتجعات المسجلة؟', async () => {
+          state.returns = {};
+          saveReturnsLocal();
+          updateCartBadges();
+          renderReturnsTab();
+          showToast('تم تصفير المرتجعات');
+          await cloudClearReturns();
         });
       });
 
