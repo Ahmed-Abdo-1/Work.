@@ -110,6 +110,35 @@
         </div>
       </div>
 
+      <!-- Category Filter Bar -->
+      <div id="storeCategoryBar" class="flex items-center gap-2">
+        <button type="button" data-store-cat="hoodie" class="store-cat-btn flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold border transition">هوديز</button>
+        <button type="button" data-store-cat="tshirt" class="store-cat-btn flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold border transition">تيشيرتات</button>
+        <button type="button" data-store-cat="all" class="store-cat-btn py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold border transition">الكل</button>
+      </div>
+
+      <!-- Two Big Category Entry Cards (Shown initially before picking a section) -->
+      <div id="storeCategoryCards" class="grid grid-cols-2 gap-3 sm:gap-4">
+        <button type="button" data-pick-cat="hoodie" class="group bg-white rounded-2xl border-2 border-slate-200 hover:border-emerald-500 p-5 sm:p-7 text-center shadow-sm hover:shadow-md active:scale-[0.98] transition flex flex-col items-center justify-center gap-2.5">
+          <div class="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center group-hover:bg-emerald-600 transition">
+            <i data-lucide="shirt" class="w-7 h-7"></i>
+          </div>
+          <div>
+            <div class="text-base sm:text-lg font-black text-slate-900">قسم الهوديز</div>
+            <div id="hoodieCatCount" class="text-xs font-bold text-slate-500 mt-0.5">0 تصميم</div>
+          </div>
+        </button>
+        <button type="button" data-pick-cat="tshirt" class="group bg-white rounded-2xl border-2 border-slate-200 hover:border-emerald-500 p-5 sm:p-7 text-center shadow-sm hover:shadow-md active:scale-[0.98] transition flex flex-col items-center justify-center gap-2.5">
+          <div class="w-14 h-14 rounded-2xl bg-emerald-600 text-white flex items-center justify-center group-hover:bg-slate-900 transition">
+            <i data-lucide="sparkles" class="w-7 h-7"></i>
+          </div>
+          <div>
+            <div class="text-base sm:text-lg font-black text-slate-900">قسم التيشيرتات</div>
+            <div id="tshirtCatCount" class="text-xs font-bold text-slate-500 mt-0.5">0 تصميم</div>
+          </div>
+        </button>
+      </div>
+
       <div id="storeDesignsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 sm:gap-4"></div>
 
       <div id="storeEmptyState" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center">
@@ -159,12 +188,18 @@
 
     <!-- TAB: DAILY ORDER HISTORY (GROUPED BY DAY, TEXT-ONLY FOR ZERO BLOAT) -->
     <section id="tab-history" class="hidden space-y-4">
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between gap-3">
-        <div>
-          <h2 class="text-base font-extrabold text-slate-900">سجل الأوردرات اليومي</h2>
-          <p class="text-xs text-slate-500 mt-0.5">مرتب يوم بيوم — اضغط على أي يوم لعرض تفاصيل الأوردرات اللي طلعت فيه</p>
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold text-slate-900">سجل الأوردرات اليومي</h2>
+            <p class="text-xs text-slate-500 mt-0.5">مرتب يوم بيوم — وتقدر تبحث باسم العميل لمعرفة كل أوردراته</p>
+          </div>
+          <span id="historyTotalDaysBadge" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-extrabold shrink-0">0 يوم</span>
         </div>
-        <span id="historyTotalDaysBadge" class="px-3 py-1.5 rounded-xl bg-slate-100 text-slate-800 text-xs font-extrabold shrink-0">0 يوم</span>
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="historySearchInput" type="text" placeholder="ابحث باسم العميل أو رقم البوليصة في السجل..." class="w-full pr-10 pl-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white transition" />
+        </div>
       </div>
 
       <div id="historyDaysList" class="space-y-3"></div>
@@ -268,11 +303,18 @@
               <label for="newDesignCode" class="block text-xs font-bold text-slate-700 mb-1">الرقم (#) *</label>
               <input id="newDesignCode" type="text" placeholder="1" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-black focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
             </div>
-            <div class="sm:col-span-5">
-              <label for="newDesignName" class="block text-xs font-bold text-slate-700 mb-1">اسم التصميم (اختياري — افتراضياً: تصميم + الرقم)</label>
+            <div class="sm:col-span-3">
+              <label for="newDesignCategory" class="block text-xs font-bold text-slate-700 mb-1">القسم *</label>
+              <select id="newDesignCategory" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+                <option value="hoodie">هودي</option>
+                <option value="tshirt">تيشيرت</option>
+              </select>
+            </div>
+            <div class="sm:col-span-3">
+              <label for="newDesignName" class="block text-xs font-bold text-slate-700 mb-1">اسم التصميم (اختياري)</label>
               <input id="newDesignName" type="text" placeholder="مثلاً: تصميم 1" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
             </div>
-            <div class="sm:col-span-5">
+            <div class="sm:col-span-4">
               <label for="newDesignFiles" class="block text-xs font-bold text-slate-700 mb-1">صورة التصميم *</label>
               <input id="newDesignFiles" type="file" accept="image/*" multiple required class="block w-full text-xs text-slate-600 file:ml-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-emerald-50 file:text-emerald-700 hover:file:bg-emerald-100 cursor-pointer border border-slate-200 rounded-xl bg-slate-50 p-1" />
             </div>
@@ -294,7 +336,11 @@
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <h3 class="text-sm font-extrabold text-slate-900">كل تصميماتك (<span id="libraryCount">0</span>)</h3>
-          <span class="text-[11px] text-slate-500 font-semibold">تقدر تعدل الرقم أو الاسم أو اللون، أو توقف أو تحذف أي تصميم</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" data-lib-cat="all" class="lib-cat-btn px-3 py-1 rounded-lg text-xs font-extrabold border transition">الكل</button>
+            <button type="button" data-lib-cat="hoodie" class="lib-cat-btn px-3 py-1 rounded-lg text-xs font-extrabold border transition">هوديز</button>
+            <button type="button" data-lib-cat="tshirt" class="lib-cat-btn px-3 py-1 rounded-lg text-xs font-extrabold border transition">تيشيرتات</button>
+          </div>
         </div>
         <div id="libraryGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
       </div>
@@ -435,6 +481,13 @@
             <label for="editDesignName" class="block text-xs font-bold text-slate-700 mb-1">اسم التصميم *</label>
             <input id="editDesignName" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white" />
           </div>
+        </div>
+        <div>
+          <label for="editDesignCategory" class="block text-xs font-bold text-slate-700 mb-1">القسم *</label>
+          <select id="editDesignCategory" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white">
+            <option value="hoodie">هودي</option>
+            <option value="tshirt">تيشيرت</option>
+          </select>
         </div>
         <div>
           <span class="block text-xs font-bold text-slate-700 mb-1.5">لون الدايرة:</span>
@@ -588,6 +641,9 @@
     let state = {
       activeTab: 'store',
       searchQuery: '',
+      storeCategory: null, // null = show category cards; 'hoodie' | 'tshirt' | 'all'
+      libraryCategory: 'all',
+      historySearchQuery: '',
       currentCustomerName: '',
       selectedNewColorHex: '#111827',
       selectedEditColorHex: '#111827',
@@ -632,6 +688,7 @@
         id: d.id || ('d_' + Math.random().toString(36).slice(2, 8)),
         code,
         name: d.name || `تصميم ${code}`,
+        category: d.category === 'tshirt' ? 'tshirt' : 'hoodie',
         colorHex: resolveColorHex(d),
         active: d.active !== false,
         sortAt: Number(d.sortAt || 0),
@@ -645,6 +702,7 @@
         id: d.id,
         code: d.code,
         name: d.name,
+        category: d.category === 'tshirt' ? 'tshirt' : 'hoodie',
         colorHex: d.colorHex,
         active: d.active !== false,
         sortAt: Number(d.sortAt || 0),
@@ -1375,10 +1433,41 @@
     function renderStoreGrid() {
       const grid = document.getElementById('storeDesignsGrid');
       const empty = document.getElementById('storeEmptyState');
+      const catCards = document.getElementById('storeCategoryCards');
       const q = state.searchQuery.trim().toLowerCase();
 
-      const filtered = state.designs.filter(d =>
-        d.active !== false &&
+      const activeDesigns = state.designs.filter(d => d.active !== false);
+      const hoodieCount = activeDesigns.filter(d => (d.category || 'hoodie') === 'hoodie').length;
+      const tshirtCount = activeDesigns.filter(d => d.category === 'tshirt').length;
+      document.getElementById('hoodieCatCount').textContent = `${hoodieCount} تصميم`;
+      document.getElementById('tshirtCatCount').textContent = `${tshirtCount} تصميم`;
+
+      document.querySelectorAll('.store-cat-btn').forEach(btn => {
+        const isActive = state.storeCategory === btn.dataset.storeCat;
+        btn.className = isActive
+          ? 'store-cat-btn flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold border transition bg-slate-900 text-white border-slate-900 shadow-sm'
+          : 'store-cat-btn flex-1 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-extrabold border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+        if (btn.dataset.storeCat === 'all') {
+          btn.className = isActive
+            ? 'store-cat-btn py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold border transition bg-slate-900 text-white border-slate-900 shadow-sm'
+            : 'store-cat-btn py-2.5 px-4 rounded-xl text-xs sm:text-sm font-extrabold border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+        }
+      });
+
+      // If no category chosen yet and no search query, show the 2 big section cards
+      if (state.storeCategory === null && !q) {
+        catCards.classList.remove('hidden');
+        grid.innerHTML = '';
+        empty.classList.add('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      catCards.classList.add('hidden');
+      const effectiveCat = q && state.storeCategory === null ? 'all' : (state.storeCategory || 'all');
+
+      const filtered = activeDesigns.filter(d =>
+        (effectiveCat === 'all' || (d.category || 'hoodie') === effectiveCat) &&
         (!q || d.code.toLowerCase().includes(q) || (d.name && d.name.toLowerCase().includes(q)))
       );
 
@@ -1586,13 +1675,73 @@
     }
 
     function renderHistoryTab() {
+      const q = state.historySearchQuery.trim().toLowerCase();
       const dayKeys = Object.keys(state.history || {})
         .filter(k => state.history[k] && Object.keys(state.history[k]).length > 0)
         .sort((a, b) => b.localeCompare(a));
 
-      document.getElementById('historyTotalDaysBadge').textContent = `${dayKeys.length} يوم`;
       const listEl = document.getElementById('historyDaysList');
       const emptyEl = document.getElementById('historyEmptyState');
+
+      if (q) {
+        const matchedOrders = [];
+        dayKeys.forEach(dateKey => {
+          const ordersMap = state.history[dateKey] || {};
+          Object.values(ordersMap).forEach(ord => {
+            const name = String(ord.customerName || '').toLowerCase();
+            const ref = String(ord.customerRef || '').toLowerCase();
+            if (name.includes(q) || ref.includes(q)) {
+              matchedOrders.push({ dateKey, ord });
+            }
+          });
+        });
+        matchedOrders.sort((a, b) => String(b.ord.createdAt || '').localeCompare(String(a.ord.createdAt || '')));
+        document.getElementById('historyTotalDaysBadge').textContent = `${matchedOrders.length} نتيجة`;
+
+        if (!matchedOrders.length) {
+          listEl.innerHTML = `<div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs font-bold text-slate-500">لا توجد أوردرات مطابقة لاسم "${escapeHtml(state.historySearchQuery.trim())}"</div>`;
+          emptyEl.classList.add('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        listEl.innerHTML = matchedOrders.map(({ dateKey, ord }) => {
+          const dt = new Date(ord.createdAt);
+          const timeStr = isNaN(dt.getTime()) ? '' : dt.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+          const piecesHtml = (ord.items || []).map(it => {
+            const retTag = Number(it.fromReturnQty || 0) > 0
+              ? `<span class="text-orange-600 font-black"> (مرتجع)</span>`
+              : '';
+            const qtyBadge = Number(it.qty || 1) > 1 ? ` × ${it.qty}` : '';
+            return `<div class="text-xs font-bold text-slate-700 flex items-center justify-between gap-2 bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200/80">
+              <span class="truncate">#${escapeHtml(it.designCode)} ${it.designName && it.designName !== 'تصميم ' + it.designCode ? '(' + escapeHtml(it.designName) + ')' : ''}${retTag}</span>
+              <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 text-[11px] font-black shrink-0">${escapeHtml(it.size)}${qtyBadge}</span>
+            </div>`;
+          }).join('');
+
+          return `
+            <div class="bg-white rounded-2xl border border-slate-200 p-3.5 space-y-2 shadow-xs">
+              <div class="flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-sm font-extrabold text-slate-900 truncate">
+                    ${escapeHtml(ord.customerName)}
+                    ${ord.customerRef ? `<span class="text-xs font-bold text-slate-500">(${escapeHtml(ord.customerRef)})</span>` : ''}
+                  </div>
+                  <div class="text-[11px] font-bold text-emerald-700 mt-0.5">${escapeHtml(formatArabicDayHeader(dateKey))} • ${escapeHtml(timeStr)}</div>
+                </div>
+                <button type="button" data-delete-history-order="${escapeHtml(dateKey)}|${escapeHtml(ord.orderId)}" title="حذف هذا الأوردر من السجل" class="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition shrink-0">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+              <div class="space-y-1">${piecesHtml}</div>
+            </div>
+          `;
+        }).join('');
+        lucide.createIcons();
+        return;
+      }
+
+      document.getElementById('historyTotalDaysBadge').textContent = `${dayKeys.length} يوم`;
 
       if (!dayKeys.length) {
         listEl.innerHTML = '';
@@ -1742,23 +1891,35 @@
     }
 
     function renderLibraryTab() {
-      document.getElementById('libraryCount').textContent = state.designs.length;
+      const libDesigns = state.designs.filter(d =>
+        state.libraryCategory === 'all' || (d.category || 'hoodie') === state.libraryCategory
+      );
+      document.getElementById('libraryCount').textContent = libDesigns.length;
       renderColorSwatchPicker('newColorSwatches', state.selectedNewColorHex, 'data-new-color');
+
+      document.querySelectorAll('.lib-cat-btn').forEach(btn => {
+        const active = state.libraryCategory === btn.dataset.libCat;
+        btn.className = active
+          ? 'lib-cat-btn px-3 py-1 rounded-lg text-xs font-extrabold border transition bg-slate-900 text-white border-slate-900'
+          : 'lib-cat-btn px-3 py-1 rounded-lg text-xs font-extrabold border transition bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+      });
 
       const numericCodes = state.designs.map(d => parseInt(d.code, 10)).filter(n => !isNaN(n));
       const nextCode = numericCodes.length ? Math.max(...numericCodes) + 1 : 1;
       const codeInput = document.getElementById('newDesignCode');
       if (!codeInput.value) codeInput.value = String(nextCode);
 
-      document.getElementById('libraryGrid').innerHTML = state.designs.map((d) => {
+      document.getElementById('libraryGrid').innerHTML = libDesigns.map((d) => {
         const isActive = d.active !== false;
         const borderCol = getBorderForHex(d.colorHex);
+        const catLabel = d.category === 'tshirt' ? 'تيشيرت' : 'هودي';
         return `
           <div class="rounded-2xl border ${isActive ? 'border-slate-200 bg-slate-50' : 'border-dashed border-slate-300 bg-slate-100/70 opacity-75'} overflow-hidden flex flex-col">
             <div class="relative aspect-square p-2 bg-white flex items-center justify-center">
               <img src="${d.image}" alt="" class="max-w-full max-h-full object-contain rounded-lg ${isActive ? '' : 'grayscale'}" />
               <span class="absolute top-2 right-2 px-2 py-0.5 rounded-md bg-slate-900 text-white text-xs font-black">#${escapeHtml(d.code)}</span>
               <span class="absolute bottom-2 left-2 w-5 h-5 rounded-full" style="background:${d.colorHex};border:2px solid ${borderCol}"></span>
+              <span class="absolute bottom-2 right-2 px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-extrabold border border-slate-200">${catLabel}</span>
               ${!isActive ? '<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-black">متوقف</span>' : ''}
             </div>
             <div class="p-2.5 space-y-2 border-t border-slate-200">
@@ -1785,6 +1946,7 @@
       document.getElementById('editDesignPreview').src = d.image;
       document.getElementById('editDesignCode').value = d.code;
       document.getElementById('editDesignName').value = d.name;
+      document.getElementById('editDesignCategory').value = d.category === 'tshirt' ? 'tshirt' : 'hoodie';
       document.getElementById('editDesignFile').value = '';
       renderColorSwatchPicker('editColorSwatches', state.selectedEditColorHex, 'data-edit-color');
       document.getElementById('editDesignModal').classList.remove('hidden');
@@ -1891,8 +2053,35 @@
 
       document.getElementById('clearSearchBtn').addEventListener('click', () => {
         state.searchQuery = '';
+        state.storeCategory = 'all';
         document.getElementById('designSearchInput').value = '';
         renderStoreGrid();
+      });
+
+      document.getElementById('storeCategoryBar').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-store-cat]');
+        if (!btn) return;
+        state.storeCategory = btn.dataset.storeCat;
+        renderStoreGrid();
+      });
+
+      document.getElementById('storeCategoryCards').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-cat]');
+        if (!btn) return;
+        state.storeCategory = btn.dataset.pickCat;
+        renderStoreGrid();
+      });
+
+      document.getElementById('historySearchInput').addEventListener('input', (e) => {
+        state.historySearchQuery = e.target.value;
+        renderHistoryTab();
+      });
+
+      document.getElementById('tab-library').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-lib-cat]');
+        if (!btn) return;
+        state.libraryCategory = btn.dataset.libCat;
+        renderLibraryTab();
       });
 
       document.getElementById('storeDesignsGrid').addEventListener('click', (e) => {
@@ -2026,11 +2215,10 @@
         saveOrdersLocal();
         updateCartBadges();
         document.getElementById('cartModal').classList.add('hidden');
-        switchTab('orders');
         showToast(
           totalMatched > 0
-            ? `تم تجهيز الكارت وسحب ${totalMatched} قطعة من المرتجعات تلقائياً ✅`
-            : `تم تجهيز كارت أوردر "${customerName}" ومزامنته ✅`
+            ? `تمت إضافة أوردر "${customerName}" وسحب ${totalMatched} قطعة من المرتجعات ✅`
+            : `تمت إضافة أوردر "${customerName}" للأوردرات ✅`
         );
         await cloudSaveOrder(newOrder);
         await cloudSaveHistoryOrder(newOrder);
@@ -2196,6 +2384,7 @@
         e.preventDefault();
         const codeInput = document.getElementById('newDesignCode');
         const nameInput = document.getElementById('newDesignName');
+        const categoryInput = document.getElementById('newDesignCategory');
         const filesInput = document.getElementById('newDesignFiles');
         const files = Array.from(filesInput.files || []);
         if (!files.length) return;
@@ -2217,6 +2406,7 @@
               id: 'd_' + now,
               code,
               name: finalName,
+              category: categoryInput.value === 'tshirt' ? 'tshirt' : 'hoodie',
               colorHex: state.selectedNewColorHex,
               active: true,
               sortAt: now,
@@ -2283,6 +2473,7 @@
 
         d.code = document.getElementById('editDesignCode').value.trim() || d.code;
         d.name = document.getElementById('editDesignName').value.trim() || `تصميم ${d.code}`;
+        d.category = document.getElementById('editDesignCategory').value === 'tshirt' ? 'tshirt' : 'hoodie';
         d.colorHex = state.selectedEditColorHex;
 
         let imageChanged = false;
