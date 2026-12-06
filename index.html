@@ -500,6 +500,41 @@
     </div>
   </div>
 
+  <!-- MODAL 3.5: EDIT EXISTING ORDER -->
+  <div id="editOrderModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 no-print">
+    <div class="bg-white w-full sm:max-w-xl rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col modal-enter">
+      <div class="p-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">تعديل الأوردر</h3>
+          <p class="text-xs text-slate-500">تقدر تعدل المقاس أو العدد أو الملاحظة أو اسم العميل بدون ما تمسح الكارت</p>
+        </div>
+        <button id="closeEditOrderBtn" type="button" class="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 hover:bg-slate-200 flex items-center justify-center">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-4 overflow-y-auto space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-2xl border border-slate-200">
+          <div>
+            <label for="editOrderCustomerName" class="block text-xs font-extrabold text-slate-700 mb-1">اسم العميل *</label>
+            <input id="editOrderCustomerName" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label for="editOrderCustomerRef" class="block text-xs font-bold text-slate-600 mb-1">رقم البوليصة / الموبايل (اختياري)</label>
+            <input id="editOrderCustomerRef" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+        </div>
+        <div id="editOrderItemsList" class="space-y-2.5"></div>
+      </div>
+      <div class="p-4 border-t border-slate-100 bg-white flex gap-2">
+        <button id="cancelEditOrderBtn" type="button" class="px-4 py-3 rounded-xl bg-slate-100 text-slate-700 text-xs sm:text-sm font-bold hover:bg-slate-200 transition">إلغاء</button>
+        <button id="saveEditOrderBtn" type="button" class="flex-1 py-3 px-4 rounded-xl bg-emerald-600 text-white text-sm font-extrabold hover:bg-emerald-700 active:scale-[0.98] transition flex items-center justify-center gap-2 shadow-sm">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+          <span>حفظ التعديلات وتحديث الكارت</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL 4: CONFIRM DIALOG -->
   <div id="confirmDialog" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 no-print">
     <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl modal-enter">
@@ -652,6 +687,7 @@
       orders: [],
       history: {}, // keyed by YYYY-MM-DD -> { orderId: compactOrder }
       expandedHistoryDay: null,
+      editOrder: null,
       returns: {}, // map keyed by returnKey(code, size) -> { key, designCode, size, qty, updatedAt }
       picker: {
         designId: null,
@@ -1008,20 +1044,56 @@
       });
     }
 
-    // ---------- Returns Logic ----------
-    async function adjustReturnStock(designCode, size, delta) {
+    // ---------- Returns Logic (with Bag Customer Name Linkage) ----------
+    function normalizeBagsList(bags) {
+      if (!Array.isArray(bags)) return [];
+      const merged = [];
+      bags.forEach(b => {
+        if (!b || !b.name || Number(b.qty || 0) <= 0) return;
+        const name = String(b.name).trim();
+        const q = Number(b.qty);
+        const existing = merged.find(x => x.name === name);
+        if (existing) existing.qty += q;
+        else merged.push({ name, qty: q });
+      });
+      return merged;
+    }
+
+    async function adjustReturnStock(designCode, size, delta, bagName = '') {
       const cleanCode = String(designCode || '').trim();
       const cleanSize = String(size || '').trim().toUpperCase();
       if (!cleanCode || !cleanSize) return;
       const key = makeReturnKey(cleanCode, cleanSize);
-      const current = state.returns[key] ? Number(state.returns[key].qty || 0) : 0;
+      const existing = state.returns[key];
+      const current = existing ? Number(existing.qty || 0) : 0;
       const nextQty = Math.max(0, current + delta);
+      let bags = existing ? normalizeBagsList(existing.bags) : [];
+
+      const cleanBag = String(bagName || '').trim();
+      if (delta > 0 && cleanBag) {
+        const found = bags.find(b => b.name === cleanBag);
+        if (found) found.qty += delta;
+        else bags.push({ name: cleanBag, qty: delta });
+      } else if (delta < 0) {
+        let toRemove = Math.abs(delta);
+        const unbagged = Math.max(0, current - bags.reduce((s, b) => s + b.qty, 0));
+        toRemove = Math.max(0, toRemove - unbagged);
+        while (toRemove > 0 && bags.length > 0) {
+          const last = bags[bags.length - 1];
+          const take = Math.min(last.qty, toRemove);
+          last.qty -= take;
+          toRemove -= take;
+          if (last.qty <= 0) bags.pop();
+        }
+      }
+
       if (nextQty > 0) {
         const entry = {
           key,
           designCode: cleanCode,
           size: cleanSize,
           qty: nextQty,
+          bags: normalizeBagsList(bags),
           updatedAt: Date.now()
         };
         state.returns[key] = entry;
@@ -1033,6 +1105,26 @@
         saveReturnsLocal();
         updateCartBadges();
         await cloudSaveReturnEntry({ key, qty: 0 });
+      }
+    }
+
+    async function restoreReturnsForItems(items) {
+      if (!Array.isArray(items)) return;
+      for (const it of items) {
+        const retQty = Number(it.fromReturnQty || 0);
+        if (retQty <= 0) continue;
+        const bags = Array.isArray(it.fromReturnBags) ? it.fromReturnBags : [];
+        let assigned = 0;
+        for (const b of bags) {
+          if (b && b.name && Number(b.qty || 0) > 0) {
+            await adjustReturnStock(it.designCode, it.size, Number(b.qty), b.name);
+            assigned += Number(b.qty);
+          }
+        }
+        const rem = retQty - assigned;
+        if (rem > 0) {
+          await adjustReturnStock(it.designCode, it.size, rem, '');
+        }
       }
     }
 
@@ -1050,15 +1142,29 @@
           const used = Math.min(avail, needed);
           totalMatched += used;
           const remaining = avail - used;
+
+          // Pop bag names FIFO for the used quantity
+          let bags = normalizeBagsList(entry.bags);
+          let needBags = used;
+          const usedBags = [];
+          while (needBags > 0 && bags.length > 0) {
+            const head = bags[0];
+            const take = Math.min(head.qty, needBags);
+            usedBags.push({ name: head.name, qty: take });
+            head.qty -= take;
+            needBags -= take;
+            if (head.qty <= 0) bags.shift();
+          }
+
           if (remaining > 0) {
-            state.returns[key] = { ...entry, qty: remaining, updatedAt: Date.now() };
+            state.returns[key] = { ...entry, qty: remaining, bags: normalizeBagsList(bags), updatedAt: Date.now() };
           } else {
             delete state.returns[key];
           }
           touchedEntries.push({ key, entry: state.returns[key] || { key, qty: 0 } });
-          return { ...it, fromReturnQty: used };
+          return { ...it, fromReturnQty: used, fromReturnBags: usedBags };
         }
-        return { ...it, fromReturnQty: 0 };
+        return { ...it, fromReturnQty: 0, fromReturnBags: [] };
       });
 
       if (touchedEntries.length) {
@@ -1194,10 +1300,15 @@
     function getReturnTagText(item) {
       const retQty = Number(item.fromReturnQty || 0);
       if (retQty <= 0) return '';
-      if (Number(item.qty || 1) > 1 && retQty < Number(item.qty || 1)) {
-        return `(مرتجع ${retQty})`;
+      const bags = Array.isArray(item.fromReturnBags) ? item.fromReturnBags : [];
+      const bagNames = [...new Set(bags.map(b => b && b.name).filter(Boolean))];
+      const prefix = (Number(item.qty || 1) > 1 && retQty < Number(item.qty || 1))
+        ? `مرتجع ${retQty}`
+        : 'مرتجع';
+      if (bagNames.length > 0) {
+        return `(${prefix} - كيس: ${bagNames.join('، ')})`;
       }
-      return '(مرتجع)';
+      return `(${prefix})`;
     }
 
     // ---------- Smart Combined Caption ----------
@@ -1333,12 +1444,15 @@
         // (مرتجع) badge (Top-Left if fromReturnQty > 0)
         const retTag = getReturnTagText(it);
         if (retTag) {
+          ctx.font = '900 22px Cairo, sans-serif';
+          const shortBadge = retTag.length > 22 ? retTag.slice(0, 21) + '…)' : retTag;
+          const measuredW = Math.min(tileW - 156, Math.max(128, ctx.measureText(shortBadge).width + 28));
           ctx.fillStyle = '#ea580c';
-          roundRect(ctx, x + 16, y + 16, 142, 50, 14);
+          roundRect(ctx, x + 16, y + 16, measuredW, 50, 14);
           ctx.fill();
           ctx.fillStyle = '#ffffff';
-          ctx.font = '900 26px Cairo, sans-serif';
-          ctx.fillText(retTag, x + 87, y + 42);
+          ctx.textAlign = 'center';
+          ctx.fillText(shortBadge, x + 16 + measuredW / 2, y + 42);
         } else if (it.qty > 1) {
           ctx.fillStyle = '#dc2626';
           roundRect(ctx, x + 16, y + 16, 94, 50, 14);
@@ -1626,9 +1740,15 @@
                   <div class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(order.customerName)} ${order.customerRef ? '<span class="text-slate-500 text-xs">(' + escapeHtml(order.customerRef) + ')</span>' : ''}</div>
                   <div class="text-xs font-bold text-emerald-700">${totalPieces === 1 ? 'قطعة واحدة' : totalPieces + ' قطع في كارت واحد بالعرض'}</div>
                 </div>
-                <button type="button" data-delete-order="${escapeHtml(order.orderId)}" title="حذف الأوردر" class="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition shrink-0">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button type="button" data-edit-order="${i}" title="تعديل الأوردر" class="px-2.5 py-2 rounded-xl bg-slate-100 text-slate-800 hover:bg-slate-200 text-xs font-extrabold transition flex items-center gap-1">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                    <span>تعديل</span>
+                  </button>
+                  <button type="button" data-delete-order="${escapeHtml(order.orderId)}" title="حذف الأوردر" class="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
               </div>
               <pre class="text-[11px] font-bold text-slate-600 bg-slate-50 border border-slate-200 rounded-xl p-2.5 whitespace-pre-wrap leading-relaxed font-sans">${escapeHtml(caption)}</pre>
               <div class="flex flex-wrap gap-1.5">
@@ -1729,9 +1849,15 @@
                   </div>
                   <div class="text-[11px] font-bold text-emerald-700 mt-0.5">${escapeHtml(formatArabicDayHeader(dateKey))} • ${escapeHtml(timeStr)}</div>
                 </div>
-                <button type="button" data-delete-history-order="${escapeHtml(dateKey)}|${escapeHtml(ord.orderId)}" title="حذف هذا الأوردر من السجل" class="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition shrink-0">
-                  <i data-lucide="trash-2" class="w-4 h-4"></i>
-                </button>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${ord.returnReceived
+                    ? `<span class="px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-extrabold">وصل المصنع ✅</span>`
+                    : `<button type="button" data-mark-return="${escapeHtml(dateKey)}|${escapeHtml(ord.orderId)}" class="px-2.5 py-1.5 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 text-[11px] font-extrabold transition">وصل مرتجع</button>`
+                  }
+                  <button type="button" data-delete-history-order="${escapeHtml(dateKey)}|${escapeHtml(ord.orderId)}" title="حذف هذا الأوردر من السجل" class="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-100 transition">
+                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                  </button>
+                </div>
               </div>
               <div class="space-y-1">${piecesHtml}</div>
             </div>
@@ -1784,6 +1910,10 @@
                     </div>
                     <div class="flex items-center gap-1.5 shrink-0">
                       <span class="text-[11px] font-bold text-slate-500">${escapeHtml(timeStr)}</span>
+                      ${ord.returnReceived
+                        ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">وصل المصنع ✅</span>`
+                        : `<button type="button" data-mark-return="${escapeHtml(dateKey)}|${escapeHtml(ord.orderId)}" class="px-2 py-1 rounded-lg bg-orange-50 text-orange-700 border border-orange-200 hover:bg-orange-100 text-[10px] font-extrabold transition">وصل مرتجع</button>`
+                      }
                       <button type="button" data-delete-history-order="${escapeHtml(dateKey)}|${escapeHtml(ord.orderId)}" title="حذف هذا الأوردر من السجل" class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
                       </button>
@@ -1877,6 +2007,7 @@
                   <span class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-xs font-black">${escapeHtml(entry.size)}</span>
                 </div>
                 <div class="text-[11px] font-bold text-slate-600 truncate mt-1">${escapeHtml(design ? design.name : 'تصميم ' + entry.designCode)}</div>
+                ${Array.isArray(entry.bags) && entry.bags.length ? `<div class="text-[10px] font-extrabold text-orange-700 truncate mt-0.5">كيس: ${escapeHtml(entry.bags.map(b => b.qty > 1 ? b.name + ' (' + b.qty + ')' : b.name).join('، '))}</div>` : ''}
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -1950,6 +2081,69 @@
       document.getElementById('editDesignFile').value = '';
       renderColorSwatchPicker('editColorSwatches', state.selectedEditColorHex, 'data-edit-color');
       document.getElementById('editDesignModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    // ---------- Edit Order Modal Logic ----------
+    function openEditOrderModal(index) {
+      const order = state.orders[index];
+      if (!order) return;
+      state.editOrder = {
+        index,
+        orderId: order.orderId,
+        customerName: order.customerName,
+        customerRef: order.customerRef || '',
+        createdAt: order.createdAt,
+        oldItems: JSON.parse(JSON.stringify(order.items || [])),
+        items: JSON.parse(JSON.stringify(order.items || []))
+      };
+      document.getElementById('editOrderCustomerName').value = state.editOrder.customerName;
+      document.getElementById('editOrderCustomerRef').value = state.editOrder.customerRef;
+      renderEditOrderItems();
+      document.getElementById('editOrderModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function renderEditOrderItems() {
+      const listEl = document.getElementById('editOrderItemsList');
+      if (!state.editOrder || !state.editOrder.items.length) {
+        listEl.innerHTML = `<div class="text-center py-4 text-xs font-bold text-rose-600 bg-rose-50 rounded-xl">لا توجد قطع في الأوردر</div>`;
+        return;
+      }
+
+      listEl.innerHTML = state.editOrder.items.map((it, idx) => {
+        const sizeOpts = SIZES.map(sz => `<option value="${sz}" ${it.size === sz ? 'selected' : ''}>${sz}</option>`).join('');
+        const isPreset = SIZES.includes(it.size);
+        return `
+          <div class="p-3 rounded-2xl border border-slate-200 bg-slate-50 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <img src="${it.designImage}" alt="" class="w-10 h-10 rounded-lg object-contain bg-white border border-slate-200 p-0.5 shrink-0" />
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-slate-900 truncate">#${escapeHtml(it.designCode)} — ${escapeHtml(it.designName)}</div>
+                </div>
+              </div>
+              <button type="button" data-edit-remove-item="${idx}" class="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 transition shrink-0" title="حذف القطعة">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+            <div class="grid grid-cols-12 gap-2 items-center">
+              <div class="col-span-4">
+                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">المقاس</label>
+                <input type="text" data-edit-item-size="${idx}" value="${escapeHtml(it.size)}" list="editSizesDatalist" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-black text-center uppercase focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div class="col-span-3">
+                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">العدد</label>
+                <input type="number" min="1" data-edit-item-qty="${idx}" value="${Number(it.qty || 1)}" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-black text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div class="col-span-5">
+                <label class="block text-[10px] font-bold text-slate-500 mb-0.5">ملاحظة</label>
+                <input type="text" data-edit-item-note="${idx}" value="${escapeHtml(it.note || '')}" placeholder="بدون ملاحظة" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('') + `<datalist id="editSizesDatalist"><option value="S"><option value="M"><option value="L"><option value="XL"><option value="2XL"><option value="3XL"><option value="4XL"></datalist>`;
       lucide.createIcons();
     }
 
@@ -2249,16 +2443,18 @@
           return;
         }
 
+        const editBtn = e.target.closest('[data-edit-order]');
+        if (editBtn) {
+          openEditOrderModal(parseInt(editBtn.dataset.editOrder, 10));
+          return;
+        }
+
         const delBtn = e.target.closest('[data-delete-order]');
         if (delBtn) {
           const id = delBtn.dataset.deleteOrder;
           const targetOrder = state.orders.find(o => o.orderId === id);
           if (targetOrder && Array.isArray(targetOrder.items)) {
-            for (const it of targetOrder.items) {
-              if (Number(it.fromReturnQty || 0) > 0) {
-                await adjustReturnStock(it.designCode, it.size, Number(it.fromReturnQty));
-              }
-            }
+            await restoreReturnsForItems(targetOrder.items);
           }
           state.orders = state.orders.filter(o => o.orderId !== id);
           saveOrdersLocal();
@@ -2286,8 +2482,110 @@
         });
       });
 
-      // History Day Accordion Toggle & Delete Handlers
-      document.getElementById('historyDaysList').addEventListener('click', (e) => {
+      // Edit Order Modal Events
+      document.getElementById('closeEditOrderBtn').addEventListener('click', () => {
+        document.getElementById('editOrderModal').classList.add('hidden');
+        state.editOrder = null;
+      });
+      document.getElementById('cancelEditOrderBtn').addEventListener('click', () => {
+        document.getElementById('editOrderModal').classList.add('hidden');
+        state.editOrder = null;
+      });
+      document.getElementById('editOrderItemsList').addEventListener('input', (e) => {
+        if (!state.editOrder) return;
+        const sizeInp = e.target.closest('[data-edit-item-size]');
+        if (sizeInp) {
+          const idx = parseInt(sizeInp.dataset.editItemSize, 10);
+          state.editOrder.items[idx].size = sizeInp.value.trim().toUpperCase() || 'L';
+          return;
+        }
+        const qtyInp = e.target.closest('[data-edit-item-qty]');
+        if (qtyInp) {
+          const idx = parseInt(qtyInp.dataset.editItemQty, 10);
+          state.editOrder.items[idx].qty = Math.max(1, parseInt(qtyInp.value, 10) || 1);
+          return;
+        }
+        const noteInp = e.target.closest('[data-edit-item-note]');
+        if (noteInp) {
+          const idx = parseInt(noteInp.dataset.editItemNote, 10);
+          state.editOrder.items[idx].note = noteInp.value.trim();
+        }
+      });
+      document.getElementById('editOrderItemsList').addEventListener('click', (e) => {
+        const rmBtn = e.target.closest('[data-edit-remove-item]');
+        if (!rmBtn || !state.editOrder) return;
+        if (state.editOrder.items.length <= 1) {
+          showToast('لا يمكن ترك الأوردر بدون أي قطعة — احذفه من بره لو مش محتاجه');
+          return;
+        }
+        const idx = parseInt(rmBtn.dataset.editRemoveItem, 10);
+        state.editOrder.items.splice(idx, 1);
+        renderEditOrderItems();
+      });
+      document.getElementById('saveEditOrderBtn').addEventListener('click', async () => {
+        if (!state.editOrder || !state.editOrder.items.length) return;
+        const custName = document.getElementById('editOrderCustomerName').value.trim();
+        if (!custName) {
+          document.getElementById('editOrderCustomerName').focus();
+          showToast('اكتب اسم العميل أولاً');
+          return;
+        }
+        const custRef = document.getElementById('editOrderCustomerRef').value.trim();
+
+        // Restore previously consumed returns, then re-consume based on edited items
+        await restoreReturnsForItems(state.editOrder.oldItems);
+        const cleanItems = state.editOrder.items.map(it => ({
+          ...it,
+          size: String(it.size || 'L').trim().toUpperCase(),
+          qty: Math.max(1, Number(it.qty || 1)),
+          note: String(it.note || '').trim()
+        }));
+        const { updatedItems } = await consumeReturnsForItems(cleanItems);
+
+        const updatedOrder = {
+          ...state.orders[state.editOrder.index],
+          customerName: custName,
+          customerRef: custRef,
+          items: updatedItems
+        };
+        state.orders[state.editOrder.index] = updatedOrder;
+        saveOrdersLocal();
+        document.getElementById('editOrderModal').classList.add('hidden');
+        state.editOrder = null;
+        renderOrdersTab();
+        showToast('تم حفظ تعديلات الأوردر وتحديث الكارت ✅');
+        await cloudSaveOrder(updatedOrder);
+        await cloudSaveHistoryOrder(updatedOrder);
+      });
+
+      // History Day Accordion Toggle, Mark Return Received & Delete Handlers
+      document.getElementById('historyDaysList').addEventListener('click', async (e) => {
+        const markRetBtn = e.target.closest('[data-mark-return]');
+        if (markRetBtn) {
+          const [day, orderId] = markRetBtn.dataset.markReturn.split('|');
+          const ord = state.history[day] && state.history[day][orderId];
+          if (!ord || ord.returnReceived) return;
+          openConfirm(
+            'تأكيد استلام مرتجع',
+            `هل وصل كيس مرتجع "${ord.customerName}" للمصنع؟ سيتم إضافة قطعه للمرتجعات باسم الكيس تلقائياً.`,
+            async () => {
+              ord.returnReceived = true;
+              ord.returnReceivedAt = new Date().toISOString();
+              saveHistoryLocal();
+              if (db) {
+                try {
+                  await set(ref(db, `history/${day}/${ord.orderId}`), ord);
+                } catch (err) {}
+              }
+              for (const it of (ord.items || [])) {
+                await adjustReturnStock(it.designCode, it.size, Number(it.qty || 1), ord.customerName);
+              }
+              renderHistoryTab();
+              showToast(`تم تسجيل استلام مرتجع "${ord.customerName}" وإضافته للمرتجعات ✅`);
+            }
+          );
+          return;
+        }
         const delDayBtn = e.target.closest('[data-delete-history-day]');
         if (delDayBtn) {
           const day = delDayBtn.dataset.deleteHistoryDay;
